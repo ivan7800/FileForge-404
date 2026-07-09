@@ -54,7 +54,18 @@
   const panelEls = { left: null, right: null };
   let zipState = null;
   let renameState = null;
+  let previewObjectUrl = null;
   const recursiveTimers = {};
+
+  function safeStorageGet(key, fallback = null) {
+    try { return window.localStorage ? localStorage.getItem(key) : fallback; }
+    catch { return fallback; }
+  }
+
+  function safeStorageSet(key, value) {
+    try { if (window.localStorage) localStorage.setItem(key, value); }
+    catch { /* almacenamiento no disponible o bloqueado por política */ }
+  }
 
   const els = {
     supportLabel: document.getElementById('supportLabel'),
@@ -93,13 +104,13 @@
   const UI_MODE_KEY = 'fileforge404.uiMode';
 
   function initUiMode() {
-    const saved = localStorage.getItem(UI_MODE_KEY) === 'classic' ? 'classic' : 'premium';
+    const saved = safeStorageGet(UI_MODE_KEY) === 'classic' ? 'classic' : 'premium';
     applyUiMode(saved);
     const btn = document.getElementById('btnUiMode');
     btn.addEventListener('click', () => {
       const next = document.documentElement.dataset.uiMode === 'classic' ? 'premium' : 'classic';
       applyUiMode(next);
-      try { localStorage.setItem(UI_MODE_KEY, next); } catch { /* almacenamiento no disponible */ }
+      safeStorageSet(UI_MODE_KEY, next);
       notify(next === 'classic' ? 'Modo clásico activado: usa F3–F8 sobre el panel activo.' : 'Modo premium Universo 404 activado.');
     });
   }
@@ -268,7 +279,7 @@
       return;
     }
     els.supportLabel.textContent = 'Modo lectura / compatibilidad';
-    els.supportDetail.textContent = 'Tu navegador no ofrece acceso completo al sistema de archivos. Podrás abrir carpetas, auditar, ver ZIPs y comparar, pero no escribir cambios.';
+    els.supportDetail.textContent = 'Tu navegador, el protocolo actual o una política corporativa no ofrece acceso completo al sistema de archivos. Podrás abrir carpetas, auditar, ver ZIPs y comparar, pero no escribir cambios.';
     els.supportDot.classList.add('warn');
   }
 
@@ -790,6 +801,7 @@
     const newName = prompt('Nuevo nombre:', current.name);
     if (!newName || newName === current.name) return;
     validateNewName(newName);
+    if (entryNameExists(state, newName)) return notify('Ya existe un elemento con ese nombre en esta carpeta.');
     await copyHandle(current.handle, state.currentHandle, newName);
     await state.currentHandle.removeEntry(current.name, { recursive: current.kind === 'directory' });
     state.checked.clear();
@@ -815,9 +827,17 @@
     notify(`Borrados ${done}/${items.length} elemento(s).`);
   }
 
+  function entryNameExists(state, name) {
+    return state.entries.some(entry => entry.name === name);
+  }
+
   function validateNewName(name) {
-    if (name.includes('/') || name.includes('\\')) throw new Error('El nombre no puede contener barras.');
-    if (name === '.' || name === '..') throw new Error('Nombre no válido.');
+    const clean = String(name || '').trim();
+    if (!clean) throw new Error('El nombre no puede estar vacío.');
+    if (clean !== name) throw new Error('El nombre no puede empezar ni terminar con espacios.');
+    if (clean.includes('/') || clean.includes('\\')) throw new Error('El nombre no puede contener barras.');
+    if (clean === '.' || clean === '..') throw new Error('Nombre no válido.');
+    if (/[\x00-\x1f<>:"|?*]/.test(clean)) throw new Error('El nombre contiene caracteres no válidos para Windows/GitHub.');
   }
 
   // ---------------------------------------------------------------------
@@ -829,7 +849,10 @@
     let findRe = null;
     if (find) {
       const regexMatch = find.match(/^\/(.*)\/([a-z]*)$/i);
-      if (regexMatch) findRe = new RegExp(regexMatch[1], regexMatch[2].includes('g') ? regexMatch[2] : `${regexMatch[2]}g`);
+      if (regexMatch) {
+        try { findRe = new RegExp(regexMatch[1], regexMatch[2].includes('g') ? regexMatch[2] : `${regexMatch[2]}g`); }
+        catch { throw new Error('La expresión regular del renombrado no es válida.'); }
+      }
     }
     return items.map((item, index) => {
       const ext = item.kind === 'file' ? extensionOf(item.name) : '';
@@ -873,27 +896,54 @@
     };
   }
 
-  function previewBatchRename() {
-    if (!renameState) return [];
-    const opts = readRenameForm();
-    const plan = computeBatchNames(renameState.items, opts);
-    const state = getState(renameState.side);
-    const selectedNames = new Set(renameState.items.map(item => item.name));
+  function validateBatchRenamePlan(plan, state) {
+    const selectedNames = new Set(plan.map(({ item }) => item.name));
     const existingNames = new Set(state.entries.filter(entry => !selectedNames.has(entry.name)).map(entry => entry.name));
     const usedNames = new Set();
-    const box = document.getElementById('renamePreview');
-    box.innerHTML = plan.map(({ item, newName }) => {
-      const conflict = newName !== item.name && (existingNames.has(newName) || usedNames.has(newName));
+    const problems = [];
+    for (const { item, newName } of plan) {
+      try { validateNewName(newName); }
+      catch (error) { problems.push(`${item.name} → ${newName || '(vacío)'}: ${error.message}`); }
+      if (newName !== item.name && existingNames.has(newName)) problems.push(`${item.name} → ${newName}: ya existe en la carpeta.`);
+      if (usedNames.has(newName)) problems.push(`${item.name} → ${newName}: nombre duplicado dentro del lote.`);
       usedNames.add(newName);
+    }
+    return problems;
+  }
+
+  function previewBatchRename() {
+    if (!renameState) return [];
+    const box = document.getElementById('renamePreview');
+    let plan;
+    try {
+      const opts = readRenameForm();
+      plan = computeBatchNames(renameState.items, opts);
+    } catch (error) {
+      box.innerHTML = `<div class="row is-conflict"><span>Error</span><span>${escapeHtml(error.message)}</span></div>`;
+      notify(error.message);
+      return [];
+    }
+    const state = getState(renameState.side);
+    const problems = validateBatchRenamePlan(plan, state);
+    const problemSet = new Set(problems.map(problem => problem.split(':')[0]));
+    box.innerHTML = plan.map(({ item, newName }) => {
+      const label = `${item.name} → ${newName}`;
+      const conflict = problemSet.has(label);
       return `<div class="row${conflict ? ' is-conflict' : ''}"><span>${escapeHtml(item.name)}</span><span>→ ${escapeHtml(newName)}</span></div>`;
-    }).join('');
+    }).join('') + (problems.length ? `<div class="row is-conflict"><span>Bloqueado</span><span>${escapeHtml(problems.slice(0, 4).join(' · '))}${problems.length > 4 ? '…' : ''}</span></div>` : '');
     return plan;
   }
 
   async function applyBatchRename() {
     if (!renameState) return;
     const plan = previewBatchRename();
+    if (!plan.length) return;
     const state = getState(renameState.side);
+    const problems = validateBatchRenamePlan(plan, state);
+    if (problems.length) {
+      notify(`Renombrado bloqueado: ${problems.length} problema(s) en la vista previa.`);
+      return;
+    }
     await ensureWritePermission(state);
     let done = 0;
     for (const { item, newName } of plan) {
@@ -1008,6 +1058,7 @@
   // ---------------------------------------------------------------------
 
   async function previewFile(side, entry) {
+    if (previewObjectUrl) { URL.revokeObjectURL(previewObjectUrl); previewObjectUrl = null; }
     const file = await getFileFromEntry(entry);
     if (!file) return;
     const ext = extensionOf(file.name);
@@ -1015,7 +1066,8 @@
 
     if (IMAGE_EXTENSIONS.has(ext)) {
       const url = URL.createObjectURL(file);
-      els.previewBox.innerHTML = `<img alt="Vista previa de ${escapeHtml(file.name)}" src="${url}"><p>${formatBytes(file.size)} · ${file.type || ext}</p>`;
+      previewObjectUrl = url;
+      els.previewBox.innerHTML = `<img alt="Vista previa de ${escapeHtml(file.name)}" src="${url}"><p>${formatBytes(file.size)} · ${escapeHtml(file.type || ext)}</p>`;
       return;
     }
 
@@ -1044,6 +1096,7 @@
   }
 
   function clearPreview() {
+    if (previewObjectUrl) { URL.revokeObjectURL(previewObjectUrl); previewObjectUrl = null; }
     els.previewTitle.textContent = 'Selecciona un archivo';
     els.previewBox.textContent = 'Aquí aparecerá el contenido de texto, imagen o metadatos del archivo seleccionado.';
   }
@@ -1202,7 +1255,7 @@
     for (const item of sourceFiles) {
       const file = await getFileFromItem(item);
       if (!file) continue;
-      const text = await file.text();
+      const text = stripIgnoredReferenceZones(await file.text(), item.path);
       const refs = extractReferences(text);
       const baseDir = dirname(item.path);
       for (const rawRef of refs) {
@@ -1222,6 +1275,12 @@
     }
     if (missing.length) issues.push(makeIssue('critical', 'Referencias locales rotas', missing.slice(0, 30).join('\n')));
     else if (sourceFiles.length) issues.push(makeIssue('ok', 'Referencias locales revisadas', `Se revisaron ${sourceFiles.length} archivos HTML/CSS sin referencias rotas evidentes.`));
+  }
+
+
+  function stripIgnoredReferenceZones(text, filePath) {
+    if (/\.css$/i.test(filePath)) return text.replace(/\/\*[\s\S]*?\*\//g, '');
+    return text.replace(/<!--[\s\S]*?-->/g, '');
   }
 
   function extractReferences(text) {
@@ -1469,8 +1528,18 @@
     throw new Error(`Método de compresión no soportado (${entry.method}) para ${entry.name}`);
   }
 
+  function sanitizeZipPath(path) {
+    const normalized = normalizePath(String(path || ''));
+    const parts = normalized.split('/').filter(Boolean);
+    if (!parts.length) throw new Error('Entrada ZIP sin nombre válido.');
+    if (parts.some(part => part === '.' || part === '..')) throw new Error(`Entrada ZIP bloqueada por ruta insegura: ${path}`);
+    if (/^[a-z]:/i.test(normalized) || normalized.startsWith('/')) throw new Error(`Entrada ZIP bloqueada por ruta absoluta: ${path}`);
+    parts.forEach(validateNewName);
+    return parts.join('/');
+  }
+
   async function writeBytesToDirectory(rootHandle, path, bytes) {
-    const parts = path.split('/').filter(Boolean);
+    const parts = sanitizeZipPath(path).split('/').filter(Boolean);
     const fileName = parts.pop();
     let dir = rootHandle;
     for (const part of parts) dir = await dir.getDirectoryHandle(part, { create: true });

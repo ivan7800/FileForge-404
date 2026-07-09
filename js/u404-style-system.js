@@ -22,7 +22,8 @@
     try { return Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem(KEY) || "{}")); }
     catch(e){ return Object.assign({}, DEFAULTS); }
   }
-  function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
+  function hasLocalStorage(){ try { return !!window.localStorage; } catch(e) { return false; } }
+  function save(){ try{ if (hasLocalStorage()) localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
   function getSkinData(id){ return SKINS.find(s => s[0] === id) || SKINS[0]; }
   function apply(){
     if (!VALID.includes(state.skin)) state.skin = DEFAULTS.skin;
@@ -69,7 +70,9 @@
   }
   function init(options){
     options = options || {};
-    if (options.defaultSkin && !localStorage.getItem(KEY)) state.skin = options.defaultSkin;
+    let hasSaved = false;
+    try { hasSaved = hasLocalStorage() && !!localStorage.getItem(KEY); } catch(e) { hasSaved = false; }
+    if (options.defaultSkin && !hasSaved) state.skin = options.defaultSkin;
     if (options.picker) injectSkinPicker(options.picker);
     apply();
     wire();

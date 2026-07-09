@@ -30,7 +30,7 @@ No es un clon de Total Commander ni usa su marca. Es una herramienta propia, con
 - Exportación de inventario CSV.
 - **Sistema visual Universo 404**: 10 skins (Santuario, Bosque, Océano, Luna, Aurora, Niebla, Piedra, Ámbar, Obsidiana, Oro), compartidas con el resto de apps 404 si se publican bajo el mismo dominio de GitHub Pages.
 - **Modo clásico**: botón "Modo clásico" en la cabecera para alternar a una piel retro gris/azul tipo comandante de doble panel de toda la vida, con barra de funciones F3–F9 (Ver, Editar, Copiar, RenMov, CrearDir, Borrar, Ayuda) usable con clic o con las teclas de función reales.
-- PWA instalable básica.
+- PWA instalable básica con iconos SVG/PNG y estrategia de caché segura para GitHub Pages.
 
 ## Compatibilidad
 
@@ -52,12 +52,15 @@ FileForge-404/
 ├─ index.html
 ├─ css/
 │  ├─ styles.css
-│  └─ u404-style-system.css
+│  ├─ u404-style-system.css
+│  └─ classic-commander.css
 ├─ js/
 │  ├─ app.js
 │  └─ u404-style-system.js
 ├─ assets/
-│  └─ icon.svg
+│  ├─ icon.svg
+│  ├─ icon-192.png
+│  └─ icon-512.png
 ├─ manifest.webmanifest
 ├─ service-worker.js
 ├─ README.md
@@ -82,7 +85,7 @@ Para proyectos grandes, úsala antes de subir a GitHub:
 - Solo se soportan los métodos de compresión ZIP "sin comprimir" (0) y "deflate" (8), los más comunes con diferencia. Otros métodos se listan pero no se extraen.
 - La comparación por contenido calcula SHA-256 solo para archivos de hasta 20 MB y hasta 500 archivos por comparación, para mantener la app fluida; el resto cae de vuelta a comparación por tamaño.
 - Los favoritos dependen de que el navegador soporte guardar `FileSystemDirectoryHandle` en IndexedDB (Chrome/Edge modernos); al reabrir una favorita puede pedirse permiso de nuevo.
-- Las operaciones de escritura dependen del permiso que conceda el navegador.
+- Las operaciones de escritura dependen del permiso que conceda el navegador. El renombrado por lotes bloquea nombres vacíos, duplicados, conflictivos o incompatibles antes de aplicar cambios.
 - En entornos corporativos puede haber políticas que bloqueen APIs de archivos.
 
 ## Roadmap sugerido

@@ -2,10 +2,10 @@
   Universo 404 — Style System v1.0
   Base extraída y normalizada desde Santuario 404.
   Uso recomendado:
-    1) <link rel="stylesheet" href="assets/u404/u404-style-system.css">
-    2) <script defer src="assets/u404/u404-style-system.js"></script>
-    3) <html lang="es" data-u404-skin="santuario">
-    4) <body class="u404-theme"><div class="u404"> ... </div></body>
+    1) Carga este CSS antes del CSS de la app.
+    2) Carga el JS del sistema Universo 404 con defer.
+    3) Usa data-u404-skin="santuario" en <html>.
+    4) Usa body.u404-theme como contenedor visual base.
 
   Clases principales: u404-app, u404-topbar, u404-brand, u404-hero, u404-card,
   u404-panel, u404-btn, u404-chip, u404-grid, u404-oculus, u404-skin-grid.
