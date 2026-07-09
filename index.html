@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="es" data-u404-skin="santuario">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0F141F" />
+  <meta name="description" content="FileForge 404: comandante de archivos de doble panel con pestañas, favoritos, ZIP, comparación por hash y renombrado por lotes para proyectos web y GitHub Pages." />
+  <title>FileForge 404 — Dual Panel Project Commander</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="css/u404-style-system.css" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/classic-commander.css" />
+</head>
+<body class="u404-theme">
+  <div class="aurora" aria-hidden="true"></div>
+  <header class="app-header">
+    <a class="brand" href="#top" aria-label="FileForge 404 inicio">
+      <span class="brand-mark">F404</span>
+      <span>
+        <strong>FileForge 404</strong>
+        <small>Dual Panel Project Commander</small>
+      </span>
+    </a>
+    <nav class="top-actions" aria-label="Acciones principales">
+      <button class="ghost" id="btnUiMode" type="button" title="Alternar entre el look premium Universo 404 y el look clásico tipo comandante de doble panel">Modo clásico</button>
+      <button class="ghost" id="btnHelp" type="button">Ayuda</button>
+      <button class="ghost" id="btnRunAudit" type="button">Auditar proyecto</button>
+      <button class="primary" id="btnExportReport" type="button">Exportar informe</button>
+    </nav>
+  </header>
+
+  <main id="top" class="shell">
+    <section class="hero panel-glass">
+      <div>
+        <p class="eyebrow">Universo 404 · herramienta local</p>
+        <h1>Comandante de archivos para limpiar, comparar y preparar proyectos para GitHub Pages.</h1>
+        <p class="hero-copy">Abre varias carpetas en pestañas, guarda favoritos, compara por contenido, explora ZIPs sin salir de la app y detecta problemas típicos antes de publicar: rutas rotas, más de 100 archivos, assets pesados, nombres peligrosos y estructura incompleta.</p>
+      </div>
+      <div class="hero-card" role="status" aria-live="polite">
+        <span class="status-dot"></span>
+        <strong id="supportLabel">Comprobando soporte del navegador…</strong>
+        <small id="supportDetail">Chrome y Edge modernos ofrecen el modo completo. Otros navegadores pueden funcionar en modo lectura.</small>
+      </div>
+    </section>
+
+    <section class="toolbar panel-glass" aria-label="Configuración rápida">
+      <div class="skin-group" aria-label="Skins Universo 404">
+        <span>Skin</span>
+        <div id="skinPicker" class="u404-skin-grid skin-grid-compact"></div>
+      </div>
+      <div class="classic-label" hidden>Tema: Comandante clásico (gris/azul)</div>
+      <div class="toolbar-actions">
+        <label class="hash-toggle" title="Compara por hash SHA-256 en vez de solo tamaño">
+          <input type="checkbox" id="hashCompareToggle" />
+          <span>Comparar por contenido (hash)</span>
+        </label>
+        <button class="ghost" id="btnCompare" type="button">Comparar carpetas</button>
+        <button class="ghost" id="btnInventory" type="button">Inventario CSV</button>
+        <button class="danger" id="btnReset" type="button">Reset</button>
+      </div>
+    </section>
+
+    <section class="stats-grid" aria-label="Estado del proyecto">
+      <article class="stat panel-glass"><span>Archivos izquierda</span><strong id="leftCount">0</strong></article>
+      <article class="stat panel-glass"><span>Archivos derecha</span><strong id="rightCount">0</strong></article>
+      <article class="stat panel-glass"><span>Incidencias auditoría</span><strong id="issueCount">0</strong></article>
+      <article class="stat panel-glass"><span>Puntuación estimada</span><strong id="scoreValue">—</strong></article>
+    </section>
+
+    <template id="panelTemplate">
+      <article class="file-panel panel-glass" data-panel="">
+        <div class="tabbar" data-tabbar></div>
+        <div class="panel-head">
+          <div>
+            <p class="eyebrow" data-panel-label></p>
+            <h2 data-title>Sin carpeta</h2>
+          </div>
+          <div class="panel-head-actions">
+            <button class="ghost tiny" data-action="favorite" type="button" title="Guardar carpeta actual como favorita">★ Favorita</button>
+            <button class="primary" data-action="open" type="button">Abrir carpeta</button>
+          </div>
+          <input class="folder-input" type="file" webkitdirectory directory multiple aria-hidden="true" />
+        </div>
+        <div class="favbar" data-favbar hidden></div>
+        <div class="pathbar">
+          <button class="ghost tiny" data-action="up" type="button">Subir</button>
+          <code data-path>/</code>
+        </div>
+        <div class="panel-tools">
+          <input data-search class="search" type="search" placeholder="Buscar (usa ext:js, >500kb, /regex/)…" autocomplete="off" />
+          <label class="recursive-toggle tiny-label"><input type="checkbox" data-recursive /> Recursivo</label>
+          <button class="ghost tiny" data-action="refresh" type="button">Refrescar</button>
+          <button class="ghost tiny" data-action="mkdir" type="button">Nueva carpeta</button>
+        </div>
+        <div class="table-wrap" role="region" tabindex="0">
+          <table>
+            <thead><tr><th class="col-check"><input type="checkbox" data-select-all title="Seleccionar todo" /></th><th>Nombre</th><th>Tipo</th><th>Tamaño</th><th>Fecha</th></tr></thead>
+            <tbody data-rows><tr><td colspan="5" class="empty">Abre una carpeta para empezar.</td></tr></tbody>
+          </table>
+        </div>
+        <div class="panel-foot">
+          <span class="selection-count" data-selection-count hidden></span>
+          <button class="ghost tiny" data-action="viewzip" type="button">Ver ZIP</button>
+          <button class="ghost tiny" data-action="batchrename" type="button">Renombrar por lotes</button>
+          <button class="ghost" data-action="copy" type="button">Copiar →</button>
+          <button class="ghost" data-action="rename" type="button">Renombrar</button>
+          <button class="danger" data-action="delete" type="button">Borrar</button>
+        </div>
+      </article>
+    </template>
+
+    <section class="commander-grid" aria-label="Paneles de archivos">
+      <div class="panel-slot" data-slot="left"></div>
+      <div class="panel-slot" data-slot="right"></div>
+    </section>
+
+    <section class="workspace-grid">
+      <article class="panel-glass preview-card">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Vista previa</p>
+            <h2 id="previewTitle">Selecciona un archivo</h2>
+          </div>
+          <button class="ghost tiny" id="btnClearPreview" type="button">Limpiar</button>
+        </div>
+        <div id="previewBox" class="preview-box">Aquí aparecerá el contenido de texto, imagen o metadatos del archivo seleccionado.</div>
+      </article>
+
+      <article class="panel-glass report-card">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Auditor GitHub Pages</p>
+            <h2>Diagnóstico</h2>
+          </div>
+          <select id="auditSide" aria-label="Panel para auditar">
+            <option value="left">Auditar izquierda</option>
+            <option value="right">Auditar derecha</option>
+          </select>
+        </div>
+        <div id="reportBox" class="report-box">
+          <p>Ejecuta una auditoría para detectar problemas críticos antes de publicar.</p>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <dialog id="helpDialog" class="modal">
+    <form method="dialog">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Uso rápido</p>
+          <h2>Cómo usar FileForge 404</h2>
+        </div>
+        <button class="ghost tiny" value="close" type="submit">Cerrar</button>
+      </div>
+      <ol class="help-list">
+        <li>Abre carpetas en pestañas dentro de cada panel; pulsa “+” para añadir otra.</li>
+        <li>Guarda carpetas frecuentes como ★ favoritas para reabrirlas en un clic.</li>
+        <li>Selecciona varias filas con las casillas para copiar, borrar o renombrar por lotes.</li>
+        <li>Usa “Ver ZIP” sobre un archivo .zip para explorar o extraer su contenido sin salir de la app.</li>
+        <li>Activa “Comparar por contenido” para detectar diferencias reales (hash), no solo por tamaño.</li>
+        <li>Usa “Auditar proyecto” sobre la carpeta que vayas a subir a GitHub Pages y exporta el informe.</li>
+        <li>Pulsa “Modo clásico” para un look tipo comandante de doble panel de toda la vida, con barra F3–F8 y atajos de teclado reales.</li>
+      </ol>
+      <p class="notice">El modo escritura requiere Chrome/Edge en HTTPS o localhost y permiso explícito sobre la carpeta. En otros navegadores se activa el modo lectura con selección de carpeta tradicional; ZIP y hash siguen disponibles, pero no las operaciones de escritura.</p>
+    </form>
+  </dialog>
+
+  <dialog id="zipDialog" class="modal modal-wide">
+    <form method="dialog">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Explorador ZIP</p>
+          <h2 id="zipDialogTitle">archivo.zip</h2>
+        </div>
+        <button class="ghost tiny" value="close" type="submit">Cerrar</button>
+      </div>
+      <div id="zipSummary" class="notice"></div>
+      <div class="table-wrap zip-table-wrap">
+        <table>
+          <thead><tr><th>Ruta</th><th>Método</th><th>Tamaño</th><th>Comprimido</th></tr></thead>
+          <tbody id="zipRows"></tbody>
+        </table>
+      </div>
+      <div class="zip-actions">
+        <button class="primary" id="btnZipExtractLeft" type="button">Extraer todo → panel izquierdo</button>
+        <button class="primary" id="btnZipExtractRight" type="button">Extraer todo → panel derecho</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="renameDialog" class="modal">
+    <form method="dialog">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Operación por lotes</p>
+          <h2>Renombrar <span id="renameCount">0</span> elementos</h2>
+        </div>
+        <button class="ghost tiny" value="close" type="submit">Cerrar</button>
+      </div>
+      <div class="rename-form">
+        <label>Buscar (texto o /regex/) <input id="renameFind" type="text" placeholder="ej. IMG_ o /^draft-/" /></label>
+        <label>Reemplazar por <input id="renameReplace" type="text" placeholder="ej. foto_" /></label>
+        <label>Prefijo <input id="renamePrefix" type="text" placeholder="opcional" /></label>
+        <label>Sufijo (antes de la extensión) <input id="renameSuffix" type="text" placeholder="opcional" /></label>
+        <label>Numeración secuencial <input id="renameNumber" type="text" placeholder="ej. escena-{n}, deja vacío para no numerar" /></label>
+        <label>Relleno del número <input id="renamePad" type="number" min="1" max="6" value="2" /></label>
+      </div>
+      <div class="rename-preview" id="renamePreview"></div>
+      <div class="zip-actions">
+        <button class="ghost tiny" id="btnRenamePreview" type="button">Previsualizar</button>
+        <button class="primary" id="btnRenameApply" type="button">Aplicar renombrado</button>
+      </div>
+    </form>
+  </dialog>
+
+  <footer class="fkeybar" aria-label="Barra de funciones clásica">
+    <button type="button" data-fkey="F3"><b>F3</b><span>Ver</span></button>
+    <button type="button" data-fkey="F4"><b>F4</b><span>Editar</span></button>
+    <button type="button" data-fkey="F5"><b>F5</b><span>Copiar</span></button>
+    <button type="button" data-fkey="F6"><b>F6</b><span>RenMov</span></button>
+    <button type="button" data-fkey="F7"><b>F7</b><span>CrearDir</span></button>
+    <button type="button" data-fkey="F8"><b>F8</b><span>Borrar</span></button>
+    <button type="button" data-fkey="F9"><b>F9</b><span>Ayuda</span></button>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script defer src="js/u404-style-system.js"></script>
+  <script src="js/app.js" defer></script>
+</body>
+</html>

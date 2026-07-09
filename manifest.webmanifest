@@ -1,0 +1,12 @@
+{
+  "name": "FileForge 404",
+  "short_name": "FileForge404",
+  "description": "Comandante de archivos de doble panel con pestañas, favoritos, ZIP y comparación por hash, para proyectos web y GitHub Pages.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0F141F",
+  "theme_color": "#0F141F",
+  "icons": [
+    { "src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
